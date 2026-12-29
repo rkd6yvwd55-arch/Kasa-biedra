@@ -323,7 +323,7 @@ keys('keys');keys('loginKeys',true);render();
 let editTab=0;
 editLists=function(){const q=($('pq')?.value||'').toLowerCase();
 const found=products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(q));
-$('plist').innerHTML=`<p class="count">Liczba pozycji: ${found.length}</p>`+(found.map(p=>`<div class="rec"><div><b>${esc(p.name)}</b><small>PLU ${esc(p.code)}${p.cat?' | '+esc(p.cat):''}</small></div><strong>${money(p.price)}</strong><div class="acts"><button class="sw${p.ref?' is-on':''}" aria-pressed="${!!p.ref}" onclick="let x=find('${p.code}');x.ref=!x.ref;save();editLists()">Zwroty: ${p.ref?'włączone':'wyłączone'}</button><button onclick="editProduct('${p.code}')">Edytuj</button><button class="red" onclick="if(confirm('Usunąć ten produkt?'))delProduct('${p.code}')">Usuń</button></div></div>`).join('')||'<p class="count">Brak produktów.</p>');
+$('plist').innerHTML=`<p class="count">Liczba pozycji: ${found.length}</p>`+(found.map(p=>`<div class="rec"><div><b>${esc(p.name)}</b><small>PLU ${esc(p.code)}${p.cat?' | '+esc(p.cat):''}${p.gift?' | Odbiór za naklejki':''}</small></div><strong>${money(p.price)}</strong><div class="acts"><button class="sw${p.ref?' is-on':''}" aria-pressed="${!!p.ref}" onclick="let x=find('${p.code}');x.ref=!x.ref;save();editLists()">Zwroty: ${p.ref?'włączone':'wyłączone'}</button><button onclick="editProduct('${p.code}')">Edytuj</button><button class="red" onclick="if(confirm('Usunąć ten produkt?'))delProduct('${p.code}')">Usuń</button></div></div>`).join('')||'<p class="count">Brak produktów.</p>');
 $('clist').innerHTML=customers.map(c=>`<div class="rec"><div><b>${esc(c.name)}</b><small>Karta ${esc(c.card)}</small></div><div class="acts"><button class="red" onclick="if(confirm('Usunąć tę kartę klienta?'))delClient('${c.card}')">Usuń</button></div></div>`).join('')||'<p class="count">Brak kart.</p>'};
 const editPlain=edit;
 edit=function(){editPlain();const d=$('dialog'),all=[...d.querySelectorAll(':scope>details')];
@@ -473,12 +473,12 @@ $('rmsg').textContent=`Zapisano: ${pts} pkt za każde ${money(ptsZl)}, ${st} nak
 const BOOK_CODE='9946527377175',PLUSH_CODE='5054903772843',PLUSH_PRICE=49.99;
 try{if(!localStorage.getItem('kasaPluszak')){const g=find(PLUSH_CODE);if(g)g.gift=true;else products.push({code:'60001',name:'Pluszak',price:PLUSH_PRICE,barcode:PLUSH_CODE,cat:'Inne',img:'🧸',gift:true});save();localStorage.setItem('kasaPluszak','1')}}catch(e){}
 let books=0;
-const isPlush=p=>!!p.gift||p.barcode===PLUSH_CODE;
+const isPlush=p=>!!p.gift;
 const freeLeft=()=>books-cart.filter(x=>x.free).reduce((a,x)=>a+x.qty,0);
 function freeLine(p,n){let l=cart.find(x=>x.free&&x.code===p.code);if(l)l.qty+=n;else{l={...p,price:0,qty:n,kg:false,deal:'',free:true};cart.push(l)}selected=cart.indexOf(l);picked=false;clientSel=false;return l}
-function acceptBook(){books++;const paidLine=cart.find(x=>isPlush(x)&&!x.free&&!x.refund&&!x.kg);
-if(paidLine){paidLine.qty--;freeLine(paidLine,1);if(paidLine.qty<=0)cart.splice(cart.indexOf(paidLine),1);selected=cart.findIndex(x=>x.free);render();status('Książeczka przyjęta. Pluszak za 0 zł.')}
-else status('Książeczka przyjęta. Zeskanuj pluszaka.');
+function acceptBook(){books++;const can=x=>x&&isPlush(x)&&!x.free&&!x.refund&&!x.kg,paidLine=picked&&can(cart[selected])?cart[selected]:cart.find(can);
+if(paidLine){paidLine.qty--;freeLine(paidLine,1);if(paidLine.qty<=0)cart.splice(cart.indexOf(paidLine),1);selected=cart.findIndex(x=>x.free);render();status('Książeczka przyjęta. '+paidLine.name+' za 0 zł.')}
+else status('Książeczka przyjęta. Zeskanuj produkt za naklejki.');
 const e=$('shopSum');if(e)e.textContent=money(total()-paid)}
 function askBook(){if($('age'))return;const o=document.createElement('div');o.id='age';
 o.innerHTML=`<div class="win"><div class="title">Pytanie</div><div class="body"><i>?</i><p>Sprawdź, czy wszystkie naklejki są naklejone (55)<small>Książeczka z naklejkami</small></p></div><div class="acts"><button>Tak</button><button>Nie</button></div></div>`;
@@ -495,9 +495,9 @@ mainScan=function(){mainScanBase();const scan=onCode;onCode=code=>{if($('age'))r
 const renderGift=render;
 render=function(){renderGift();cart.forEach((p,i)=>{if(p.free)$('rows').children[i].cells[0].insertAdjacentHTML('beforeend','<small class="gratis">Odbiór za naklejki</small>')})};
 const setQtyBase=setQty;
-setQty=function(){if(picked&&cart[selected]&&cart[selected].free){status('Kolejny darmowy pluszak tylko za kolejną książeczkę.');return}setQtyBase()};
+setQty=function(){if(picked&&cart[selected]&&cart[selected].free){status('Kolejny darmowy produkt tylko za kolejną książeczkę.');return}setQtyBase()};
 const changePriceBase=changePrice;
-changePrice=function(){if(cart[selected]&&cart[selected].free){status('Pluszak za naklejki zostaje za 0 zł.');return}changePriceBase()};
+changePrice=function(){if(cart[selected]&&cart[selected].free){status('Produkt za naklejki zostaje za 0 zł.');return}changePriceBase()};
 const resetGift=reset;
 reset=function(){books=0;resetGift()};
 const cancelBase=cancelSale;
@@ -505,5 +505,35 @@ cancelSale=function(){if(!cart.length&&books){books=0;status('Anulowano przyjęc
 const parkBase=park;
 park=function(){const n=books,was=parked;parkBase();if(!was&&parked)parked.books=n;else if(was&&!parked)books=was.books||0};
 render();
+</script>
+<script>
+// Wybór produktów za naklejki w Edit
+const giftBox=(id,on)=>`<label class="adult"><input type="checkbox" id="${id}" ${on?'checked':''}> Odbiór za naklejki</label>`;
+const editGiftProduct=editProduct;
+editProduct=function(c){editGiftProduct(c);$('ea').closest('label').insertAdjacentHTML('afterend',giftBox('eg',products.find(x=>x.code===c).gift))};
+const updGiftProduct=updateProduct;
+updateProduct=function(c){products.find(x=>x.code===c).gift=$('eg').checked;updGiftProduct(c)};
+const saveGiftProduct=saveProduct;
+saveProduct=function(){const n=products.length,on=$('pg').checked;saveGiftProduct();if(products.length>n){products[n].gift=on;save();$('pg').checked=false;editLists()}};
+// Logowanie hasłem albo kodem kreskowym
+let loginCode=localStorage.getItem('kasaLoginCode')||'';
+function scanPass(id,go,msg){if(!loginCode){$(msg).textContent='Najpierw dodaj kod w F4 Edit → Ustawienia.';return}
+startScan(c=>{if(c!==loginCode){$('scanMsg').textContent='Nieprawidłowy kod.';return}stopScan();$(id).value=password;go()})}
+document.querySelector('.pin .row').insertAdjacentHTML('afterend',`<div class="row"><button type="button" onclick="scanPass('pass',login,'loginMsg')">SKANUJ KOD</button></div>`);
+const loginByPass=login;
+login=function(){loginByPass();if($('cash').style.display!=='none')stopScan()};
+const scanButton=(id,go,msg)=>$('dialog').querySelector('.row').insertAdjacentHTML('beforebegin',`<button type="button" style="width:100%;min-height:52px;margin-top:8px" onclick="scanPass('${id}',${go},'${msg}')">SKANUJ KOD</button>`);
+const protectByPass=protect;
+protect=function(msg,fn){protectByPass(msg,fn);scanButton('secure','secureGo','err')};
+const editLoginByPass=editLogin;
+editLogin=function(){editLoginByPass();scanButton('editPass','enter','editErr')};
+const editGift=edit;
+edit=function(){editGift();$('pr').closest('label').insertAdjacentHTML('afterend',giftBox('pg'));
+$('dialog').lastElementChild.insertAdjacentHTML('beforeend',`<section><h3>Logowanie kodem kreskowym</h3><p>Do kasy wejdziesz hasłem albo tym kodem.</p><label>Kod kreskowy do logowania</label><input id="lc" value="${esc(loginCode)}"><div class="row"><button onclick="startScan(c=>{$('lc').value=c;stopScan()})">Skanuj kod</button><button class="green" onclick="saveLoginCode()">Zapisz kod</button><button class="red" onclick="delLoginCode()">Usuń kod</button></div><p id="lmsg" role="status"></p></section>`)};
+function saveLoginCode(){const c=$('lc').value.trim();
+if(c.length<4){$('lmsg').textContent='Zeskanuj lub wpisz kod (co najmniej 4 znaki).';return}
+if(c===BOOK_CODE||products.some(p=>p.barcode===c||p.code===c)){$('lmsg').textContent='Ten kod należy już do produktu lub książeczki. Wybierz inny.';return}
+loginCode=c;localStorage.setItem('kasaLoginCode',c);$('lmsg').textContent='Zapisano kod do logowania.'}
+function delLoginCode(){loginCode='';localStorage.removeItem('kasaLoginCode');$('lc').value='';$('lmsg').textContent='Kod usunięty. Zostaje samo hasło.'}
 </script>
 </body></html>
