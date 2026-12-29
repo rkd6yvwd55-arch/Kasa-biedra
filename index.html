@@ -467,4 +467,43 @@ if(![pts,st].every(n=>Number.isInteger(n)&&n>=0)||![ptsZl,stZl].every(n=>Number.
 Object.assign(RULES,{pts,ptsZl,st,stZl});localStorage.setItem('kasaRules',JSON.stringify(RULES));
 $('rmsg').textContent=`Zapisano: ${pts} pkt za każde ${money(ptsZl)}, ${st} nakl. za każde ${money(stZl)}.`}
 </script>
+<style>#rows .gratis{color:#2a6b35;font-weight:700}</style>
+<script>
+// Pluszak za naklejki
+const BOOK_CODE='9946527377175',PLUSH_CODE='5054903772843',PLUSH_PRICE=49.99;
+try{if(!localStorage.getItem('kasaPluszak')){const g=find(PLUSH_CODE);if(g)g.gift=true;else products.push({code:'60001',name:'Pluszak',price:PLUSH_PRICE,barcode:PLUSH_CODE,cat:'Inne',img:'🧸',gift:true});save();localStorage.setItem('kasaPluszak','1')}}catch(e){}
+let books=0;
+const isPlush=p=>!!p.gift||p.barcode===PLUSH_CODE;
+const freeLeft=()=>books-cart.filter(x=>x.free).reduce((a,x)=>a+x.qty,0);
+function freeLine(p,n){let l=cart.find(x=>x.free&&x.code===p.code);if(l)l.qty+=n;else{l={...p,price:0,qty:n,kg:false,deal:'',free:true};cart.push(l)}selected=cart.indexOf(l);picked=false;clientSel=false;return l}
+function acceptBook(){books++;const paidLine=cart.find(x=>isPlush(x)&&!x.free&&!x.refund&&!x.kg);
+if(paidLine){paidLine.qty--;freeLine(paidLine,1);if(paidLine.qty<=0)cart.splice(cart.indexOf(paidLine),1);selected=cart.findIndex(x=>x.free);render();status('Książeczka przyjęta. Pluszak za 0 zł.')}
+else status('Książeczka przyjęta. Zeskanuj pluszaka.');
+const e=$('shopSum');if(e)e.textContent=money(total()-paid)}
+function askBook(){if($('age'))return;const o=document.createElement('div');o.id='age';
+o.innerHTML=`<div class="win"><div class="title">Pytanie</div><div class="body"><i>?</i><p>Sprawdź, czy wszystkie naklejki są naklejone (55)<small>Książeczka z naklejkami</small></p></div><div class="acts"><button>Tak</button><button>Nie</button></div></div>`;
+document.body.append(o);const[yes,no]=o.querySelectorAll('button');
+yes.onclick=()=>{o.remove();acceptBook()};no.onclick=()=>{o.remove();status('Książeczka nieprzyjęta: brakuje naklejek.')}}
+const addPaid=add;
+add=function(p){if($('age'))return;const free=freeLeft();if(!isPlush(p)||free<1||kg||!Number.isInteger(qty))return addPaid(p);
+const n=qty,gratis=Math.min(n,free),line=freeLine(p,gratis);
+if(n>gratis){qty=n-gratis;addPaid(p)}else{qty=1;status('Dodano '+line.name+': odbiór za naklejki, 0 zł.');render()}};
+const addPluBase=addPlu;
+addPlu=function(){if(buf.trim()!==BOOK_CODE)return addPluBase();buf='';qty=1;kg=false;hint();askBook()};
+const mainScanBase=mainScan;
+mainScan=function(){mainScanBase();const scan=onCode;onCode=code=>{if($('age'))return;if(code!==BOOK_CODE)return scan(code);if($('modal').classList.contains('show'))return;$('scanMsg').textContent='Zeskanowano książeczkę.';askBook()}};
+const renderGift=render;
+render=function(){renderGift();cart.forEach((p,i)=>{if(p.free)$('rows').children[i].cells[0].insertAdjacentHTML('beforeend','<small class="gratis">Odbiór za naklejki</small>')})};
+const setQtyBase=setQty;
+setQty=function(){if(picked&&cart[selected]&&cart[selected].free){status('Kolejny darmowy pluszak tylko za kolejną książeczkę.');return}setQtyBase()};
+const changePriceBase=changePrice;
+changePrice=function(){if(cart[selected]&&cart[selected].free){status('Pluszak za naklejki zostaje za 0 zł.');return}changePriceBase()};
+const resetGift=reset;
+reset=function(){books=0;resetGift()};
+const cancelBase=cancelSale;
+cancelSale=function(){if(!cart.length&&books){books=0;status('Anulowano przyjęcie książeczki.');return}cancelBase()};
+const parkBase=park;
+park=function(){const n=books,was=parked;parkBase();if(!was&&parked)parked.books=n;else if(was&&!parked)books=was.books||0};
+render();
+</script>
 </body></html>
