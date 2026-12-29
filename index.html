@@ -507,6 +507,32 @@ park=function(){const n=books,was=parked;parkBase();if(!was&&parked)parked.books
 render();
 </script>
 <script>
+// Pluszak za 55 naklejek wydanych z karty: zaznacz naklejki na liście i naciśnij NAKLEJKI
+const GIFT_ST=55;let stN=0;
+function syncStickerGift(){let used=0;cart.forEach(l=>{if(l.code!=='12'||!l.used)return;l.used=Math.min(l.used,Math.floor(l.qty/GIFT_ST)*GIFT_ST);used+=l.used});
+const want=used/GIFT_ST;if(want>=stN)return;books=Math.max(0,books-(stN-want));stN=want;
+let over=cart.filter(x=>x.free).reduce((a,x)=>a+x.qty,0)-books;
+for(let i=cart.length-1;i>=0&&over>0;i--){const l=cart[i];if(!l.free)continue;const k=Math.min(over,l.qty),src=find(l.code),price=src?src.price:PLUSH_PRICE;over-=k;l.qty-=k;
+let p=cart.find(x=>x.code===l.code&&!x.free&&!x.refund&&!x.kg&&x.price===price);if(p)p.qty+=k;else cart.push({...(src||l),price,qty:k,kg:false,free:false});
+if(l.qty<=0){cart.splice(i,1);selected=-1;picked=false}}}
+const renderStGift=render;
+render=function(){syncStickerGift();renderStGift();cart.forEach((p,i)=>{if(p.code==='12'&&p.used)$('rows').children[i].cells[0].insertAdjacentHTML('beforeend','<small class="gratis">Wymieniono '+p.used+' na odbiór za naklejki</small>')})};
+const stickersInfo=stickers;
+stickers=function(){const l=picked?cart[selected]:null;if(!l||l.code!=='12')return stickersInfo();
+if(!client)return status('Najpierw dodaj kartę klienta.');
+const can=x=>isPlush(x)&&!x.free&&!x.refund&&!x.kg,plush=cart.find(can),left=l.qty-(l.used||0);
+if(!plush)return status('Najpierw zeskanuj produkt za naklejki.');
+if(left<GIFT_ST)return status('Potrzeba '+GIFT_ST+' naklejek na liście. Wolnych jest '+left+'.');
+const name=plush.name;l.used=(l.used||0)+GIFT_ST;stN++;books++;plush.qty--;freeLine(plush,1);if(plush.qty<=0)cart.splice(cart.indexOf(plush),1);
+if(stickerCount()>stickerMax()){l.used-=GIFT_ST;selected=cart.indexOf(l);picked=true;render();return status('Za mało naklejek na karcie. Do wydania: '+stickerMax()+'.')}
+selected=cart.findIndex(x=>x.free);picked=false;render();status(name+': odebrany za '+GIFT_ST+' naklejek, 0 zł.');
+const e=$('shopSum');if(e)e.textContent=money(total()-paid)};
+const resetStGift=reset;
+reset=function(){stN=0;resetStGift()};
+const parkStGift=park;
+park=function(){const n=stN,was=parked;parkStGift();if(!was&&parked)parked.stN=n;else if(was&&!parked)stN=was.stN||0};
+</script>
+<script>
 // Wybór produktów za naklejki w Edit
 const giftBox=(id,on)=>`<label class="adult"><input type="checkbox" id="${id}" ${on?'checked':''}> Odbiór za naklejki</label>`;
 const editGiftProduct=editProduct;
